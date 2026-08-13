@@ -1,4 +1,8 @@
 // lucide-react 代替：使用アイコンのみを自前SVGで実装（オフライン動作のため）
+// IIFE で包み、アイコン名（Hammer 等）がグローバルに漏れないようにする。
+// app.js は `const { Hammer, ... } = window.Icons` で受け取るため、
+// トップレベルに同名の const があると重複宣言でスクリプト全体が失敗する。
+(function () {
 const { createElement: h } = React;
 
 const mk = (paths, extra = {}) => ({ size = 24, className = '', style = {}, ...rest }) =>
@@ -112,3 +116,4 @@ window.Icons = {
   Hammer, Flame, Snowflake, Wind, Target, Zap, ChevronLeft,
   RotateCcw, Sparkles, BookOpen, X, Info, Star, Trophy, Award,
 };
+})();

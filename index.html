@@ -119,6 +119,14 @@
   <button onclick="location.reload()">更新</button>
 </div>
 
+<script>
+  // スクリプト読み込み・実行時のエラーを記録（起動失敗の判定に使う）
+  window.__bootError = null;
+  window.addEventListener('error', function (e) {
+    if (!window.__bootError) window.__bootError = (e && e.message) || 'script error';
+  }, true);
+</script>
+
 <!-- React（ローカル・オフライン動作） -->
 <script src="react.js"></script>
 <script src="react-dom.js"></script>
@@ -129,12 +137,42 @@
 
 <script>
   // 起動ローディングを消す
+  // React 18 の render() は非同期にコミットされるため、load 時点では #root が
+  // 空のことがある。一定時間ポーリングし、それでも空なら「真っ暗画面」ではなく
+  // エラー表示に切り替える。
   window.addEventListener('load', function () {
-    var b = document.getElementById('boot');
-    if (b) {
-      b.classList.add('hide');
-      setTimeout(function () { b.remove(); }, 350);
+    var boot = document.getElementById('boot');
+    var root = document.getElementById('root');
+    if (!boot || !root) return;
+
+    var deadline = Date.now() + 8000;
+
+    function done() {
+      boot.classList.add('hide');
+      setTimeout(function () { boot.remove(); }, 350);
     }
+
+    function fail() {
+      boot.innerHTML =
+        '<div class="ttl">読み込みに失敗しました</div>' +
+        '<div class="sub">' +
+        (window.__bootError ? String(window.__bootError).slice(0, 200) : '画面を描画できませんでした') +
+        '</div>';
+      var rb = document.createElement('button');
+      rb.textContent = '再読み込み';
+      rb.style.cssText =
+        'background:#b45309;color:#fffbeb;border:0;border-radius:6px;' +
+        'padding:8px 16px;font-size:13px;font-weight:bold;';
+      rb.onclick = function () { location.reload(); };
+      boot.appendChild(rb);
+    }
+
+    (function poll() {
+      if (root.childElementCount > 0) return done();
+      // スクリプトが落ちている場合は待っても描画されない
+      if (window.__bootError || Date.now() > deadline) return fail();
+      setTimeout(poll, 100);
+    })();
   });
 
   // Service Worker 登録

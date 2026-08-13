@@ -1,5 +1,5 @@
 // 道具鍛冶シミュレーター Service Worker
-const CACHE = 'tankan-sim-v1';
+const CACHE = 'tankan-sim-v2';
 
 // 相対パス基準（サブディレクトリ配置でも動くように）
 const SCOPE = new URL('./', self.location).pathname;
