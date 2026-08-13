@@ -189,6 +189,17 @@ const calcDamage = (base, temp) => {
 const is200Multiple = (temp) => temp > 0 && temp % 200 === 0;
 const is400Multiple = (temp) => temp > 0 && temp % 400 === 0;
 const isOnly200 = (temp) => is200Multiple(temp) && !is400Multiple(temp);
+// ななめ打ち（右上＋左下）の対象ペアを解決する。
+// 2col グリッドは奇数が右列・偶数が左列なので、奇数マスは「右上」、偶数マスは
+// 「左下」として、そのマスを含む斜め隣接ペアを返す。左上と右下は逆斜めのため対象外(null)。
+const diagPair = (item, idx) => {
+  if (item.layout !== "2col" || item.masses.length < 4) return null;
+  if (typeof idx !== "number" || idx < 0 || idx >= item.masses.length) return null;
+  if (idx % 2 === 1) return idx + 1 < item.masses.length ? [idx, idx + 1] : null;
+  return idx - 1 >= 0 ? [idx - 1, idx] : null;
+};
+// 構えた直後の既定ペア（成立する最初の斜め）
+const defaultDiagAnchor = (item) => (diagPair(item, 1) ? 1 : null);
 const HAMMERS = {
   copper: { name: "\u9285\u306E\u935B\u51B6\u30CF\u30F3\u30DE\u30FC", level: 1, conc: 0, crit: [0.01, 0.011, 0.012, 0.02], color: "text-orange-300" },
   iron: { name: "\u9244\u306E\u935B\u51B6\u30CF\u30F3\u30DE\u30FC", level: 11, conc: 10, crit: [0.015, 0.016, 0.017, 0.025], color: "text-zinc-300" },
@@ -444,7 +455,7 @@ function ForgeScreen({ item, player, onExit, onHelp, onRetry, onRecord }) {
     setArmedSkill(skillId);
     if (skill.targets === "four_random") setPendingTarget("random");
     else if (skill.targets === "four" && item.masses.length <= 4) setPendingTarget("all");
-    else if (skill.targets === "diag") setPendingTarget("diag");
+    else if (skill.targets === "diag") setPendingTarget(defaultDiagAnchor(item));
     else setPendingTarget(null);
   };
   const onMassTap = (idx) => {
@@ -453,6 +464,15 @@ function ForgeScreen({ item, player, onExit, onHelp, onRetry, onRecord }) {
     if (skill.targets === "four" && item.masses.length > 4) {
       const half = idx < item.masses.length / 2 ? "top" : "bottom";
       setPendingTarget(half);
+      return;
+    }
+    if (skill.targets === "diag") {
+      const pair = diagPair(item, idx);
+      if (!pair) {
+        addLog("そのマスはななめの対象外です", "warn");
+        return;
+      }
+      setPendingTarget(pair[0]);
       return;
     }
     setPendingTarget(idx);
@@ -511,7 +531,8 @@ function ForgeScreen({ item, player, onExit, onHelp, onRetry, onRecord }) {
       const all = item.masses.map((_, i) => i);
       for (let i = 0; i < 4; i++) targets.push(all[Math.floor(Math.random() * all.length)]);
     } else if (skill.targets === "diag") {
-      if (item.layout === "2col" && item.masses.length >= 4) targets = [1, item.masses.length - 2];
+      const pair = diagPair(item, typeof targetMass === "number" ? targetMass : defaultDiagAnchor(item));
+      if (pair) targets = pair;
       else {
         addLog("\u306A\u306A\u3081\u306B\u53E9\u3051\u307E\u305B\u3093", "warn");
         setArmedSkill(null);
@@ -728,6 +749,9 @@ function ForgeScreen({ item, player, onExit, onHelp, onRetry, onRecord }) {
           } else {
             isSelected = i === pendingTarget;
           }
+        } else if (skill.targets === "diag") {
+          const pair = diagPair(item, pendingTarget);
+          isSelected = !!pair && pair.includes(i);
         }
       } else if (pendingTarget === "top") {
         isSelected = i < 4;
@@ -735,10 +759,6 @@ function ForgeScreen({ item, player, onExit, onHelp, onRetry, onRecord }) {
         isSelected = i >= item.masses.length - 4;
       } else if (pendingTarget === "all" || pendingTarget === "random") {
         isSelected = true;
-      } else if (pendingTarget === "diag") {
-        if (item.layout === "2col" && item.masses.length >= 4) {
-          isSelected = i === 1 || i === item.masses.length - 2;
-        }
       }
     }
     return /* @__PURE__ */ React.createElement(
@@ -786,7 +806,10 @@ function ForgeScreen({ item, player, onExit, onHelp, onRetry, onRecord }) {
     const skill = SKILLS[armed.id];
     const needsTarget = skill.targets === "one" || skill.targets === "two_vert" || skill.targets === "two_horiz" || skill.targets === "four" && item.masses.length > 4;
     if (!needsTarget) {
-      if (pendingTarget === "diag") return " \u2192 \u53F3\u4E0A\uFF0B\u5DE6\u4E0B";
+      if (skill.targets === "diag") {
+        const pair = diagPair(item, pendingTarget);
+        return pair ? ` \u2192 \u30DE\u30B9${pair[0] + 1}\uFF0B\u30DE\u30B9${pair[1] + 1}` : " \u2192 \u30DE\u30B9\u3092\u9078\u629E";
+      }
       if (pendingTarget === "all") return " \u2192 \u51684\u30DE\u30B9";
       if (pendingTarget === "random") return " \u2192 \u30E9\u30F3\u30C0\u30E04\u56DE";
       return " \u3092\u4F7F\u3046\uFF1F";
