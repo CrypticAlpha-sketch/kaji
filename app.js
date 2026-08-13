@@ -132,12 +132,12 @@ const ITEMS = [
     level: 60,
     conc: 320,
     masses: [
-      { zone: [142, 152] },
-      { zone: [195, 205] },
-      { zone: [142, 152] },
-      { zone: [195, 205] },
-      { zone: [115, 125] },
-      { zone: [115, 125] }
+      { zone: [180, 190] },
+      { zone: [245, 251] },
+      { zone: [150, 156] },
+      { zone: [180, 190] },
+      { zone: [180, 190] },
+      { zone: [245, 251] }
     ],
     layout: "2col",
     ingotType: "halfdouble",
