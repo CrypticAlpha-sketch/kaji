@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>道具鍛冶シミュレーター</title>
+
+<meta name="description" content="ドラゴンクエストX 道具鍛冶ミニゲームの練習シミュレーター（非公式）">
+<meta name="theme-color" content="#1c1917">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+
+<!-- iOS ホーム画面追加対応 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="道具鍛冶">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<!-- Tailwind（ビルド済み・使用クラスのみ） -->
+<link rel="stylesheet" href="styles.css">
+
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0c0a09;
+    overscroll-behavior-y: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* セーフエリア（ノッチ・ホームバー）対応 */
+  #root {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  /* ダブルタップズーム抑止・選択防止（ゲームUI向け） */
+  * {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  button, .no-select {
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  /* 起動時ローディング */
+  #boot {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    background: #0c0a09;
+    color: #fcd34d;
+    font-family: "Hiragino Mincho ProN", "游明朝", "Yu Mincho", serif;
+    z-index: 9999;
+    transition: opacity .3s;
+  }
+  #boot.hide { opacity: 0; pointer-events: none; }
+  #boot .ttl { font-size: 20px; letter-spacing: .2em; }
+  #boot .sub { font-size: 11px; color: #a8a29e; }
+  @keyframes bootspin { to { transform: rotate(360deg); } }
+  #boot .sp {
+    width: 26px; height: 26px;
+    border: 2px solid #44403c;
+    border-top-color: #f59e0b;
+    border-radius: 50%;
+    animation: bootspin .8s linear infinite;
+  }
+  /* 更新バナー */
+  #upd {
+    position: fixed;
+    left: 12px; right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    background: #292524;
+    border: 1px solid #b45309;
+    color: #fef3c7;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    font-family: "Hiragino Mincho ProN", "游明朝", serif;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 9998;
+    box-shadow: 0 6px 24px rgba(0,0,0,.6);
+  }
+  #upd button {
+    background: #b45309;
+    color: #fffbeb;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div id="boot">
+  <div class="sp"></div>
+  <div class="ttl">道具鍛冶</div>
+  <div class="sub">職人練習場 シミュレーター</div>
+</div>
+
+<div id="root"></div>
+
+<div id="upd">
+  <span>新しいバージョンがあります</span>
+  <button onclick="location.reload()">更新</button>
+</div>
+
+<!-- React（ローカル・オフライン動作） -->
+<script src="react.js"></script>
+<script src="react-dom.js"></script>
+<!-- アイコン定義 -->
+<script src="icons.js"></script>
+<!-- アプリ本体（JSXは事前コンパイル済み） -->
+<script src="app.js"></script>
+
+<script>
+  // 起動ローディングを消す
+  window.addEventListener('load', function () {
+    var b = document.getElementById('boot');
+    if (b) {
+      b.classList.add('hide');
+      setTimeout(function () { b.remove(); }, 350);
+    }
+  });
+
+  // Service Worker 登録
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        // 更新検知
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              var u = document.getElementById('upd');
+              if (u) u.style.display = 'flex';
+            }
+          });
+        });
+      }).catch(function (err) {
+        console.warn('SW registration failed:', err);
+      });
+    });
+  }
+
+  // iOS のバウンススクロール抑止（モーダル以外）
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+</script>
+
+</body>
+</html>
